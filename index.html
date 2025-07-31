@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linha do Tempo - Exames Maria Eduarda</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>📅 Linha do Tempo de Exames</h1>
+        <p>Gata: Maria Eduarda (Scottish Fold)</p>
+        
+        <!-- Botão para adicionar novo exame -->
+        <button id="addExamBtn">➕ Adicionar Exame</button>
+        
+        <!-- Linha do tempo -->
+        <div class="timeline" id="timeline"></div>
+    </div>
+
+    <!-- Modal para adicionar novo exame -->
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Adicionar Novo Exame</h2>
+            <form id="examForm">
+                <label for="examDate">Data:</label>
+                <input type="date" id="examDate" required>
+                
+                <label for="examType">Tipo de Exame:</label>
+                <input type="text" id="examType" placeholder="Ex: Radiografia, Hemograma..." required>
+                
+                <label for="examSummary">Resumo:</label>
+                <textarea id="examSummary" placeholder="Principais achados..." required></textarea>
+                
+                <label for="examPdf">PDF (opcional):</label>
+                <input type="file" id="examPdf" accept=".pdf">
+                
+                <button type="submit">Salvar</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
