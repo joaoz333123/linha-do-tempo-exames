@@ -1,0 +1,14 @@
+[
+    {
+        "date": "2024-01-18",
+        "type": "Hemograma + Bioquímico",
+        "summary": "Hematócrito 35,9% (normal), ALT elevada (115 U/L).",
+        "pdf": "path/to/hemograma-240118.pdf"
+    },
+    {
+        "date": "2024-02-01",
+        "type": "Hemograma + Ureia",
+        "summary": "Ureia baixa (41 mg/dL), hemograma normal.",
+        "pdf": "path/to/hemograma-240201.pdf"
+    }
+]
