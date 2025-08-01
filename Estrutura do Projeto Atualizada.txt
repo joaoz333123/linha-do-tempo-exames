@@ -1,0 +1,10 @@
+linha-do-tempo-exames/  
+├── public/                  # Frontend (HTML/CSS/JS)  
+│   ├── index.html  
+│   ├── style.css  
+│   └── script.js            # Modificado para API  
+├── server/                  # Backend (Node.js)  
+│   ├── index.js             # API principal  
+│   ├── db.js                # Conexão com banco de dados  
+│   └── vercel.json          # Config do Vercel  
+└── README.md  
