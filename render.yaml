@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: linha-do-tempo-exames
+    env: node
+    plan: free
+    buildCommand: "npm install"
+    startCommand: "node server/index.js"
+    envVars:
+      - key: NODE_ENV
+        value: production
+    disk:
+      name: data
+      mountPath: /app/data
+      sizeGB: 1

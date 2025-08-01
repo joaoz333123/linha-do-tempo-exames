@@ -1,60 +1,113 @@
 const express = require('express');
 const cors = require('cors');
-const fs = require('fs').promises;
 const path = require('path');
+const fs = require('fs');
+const multer = require('multer');
+const db = require('./database');
 const app = express();
-
-const examsFilePath = path.join(__dirname, '..', 'exams.json');
-let exams = [];
-
-// Função para carregar os exames do JSON
-async function loadExams() {
-    try {
-        const data = await fs.readFile(examsFilePath, 'utf-8');
-        exams = JSON.parse(data);
-    } catch (error) {
-        console.error("Erro ao carregar exams.json:", error);
-        // Se o arquivo não existir, começa com uma lista vazia
-        exams = [];
-    }
-}
-
-// Função para salvar os exames no JSON
-async function saveExams() {
-    try {
-        await fs.writeFile(examsFilePath, JSON.stringify(exams, null, 4), 'utf-8');
-    } catch (error) {
-        console.error("Erro ao salvar exams.json:", error);
-    }
-}
 
 app.use(cors());
 app.use(express.json());
 
-// Servir arquivos estáticos da pasta 'public'
+// --- Configuração de Pastas ---
+// A pasta 'data' conterá os uploads e o banco de dados.
+const dataDir = process.env.RENDER_DISK_PATH || path.join(__dirname, '..', 'data');
+const uploadDir = path.join(dataDir, 'uploads');
+if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+// --- Configuração do Multer ---
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, uploadDir);
+    },
+    filename: (req, file, cb) => {
+        cb(null, Date.now() + '-' + file.originalname);
+    }
+});
+const upload = multer({ storage: storage });
+
+// --- Servir Arquivos Estáticos ---
 app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use('/uploads', express.static(uploadDir));
 
-// Rota para obter todos os exames
+
+// --- Rotas da API ---
+
+// Upload de PDF
+app.post('/api/upload', upload.single('examPdf'), (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ error: 'Nenhum arquivo enviado.' });
+    }
+    res.status(201).json({ filePath: `/uploads/${req.file.filename}` });
+});
+
+// Obter todos os exames (com busca)
 app.get('/api/exams', (req, res) => {
-    res.json(exams);
-});
+    const searchTerm = req.query.search || '';
+    const sql = `
+        SELECT * FROM exams
+        WHERE type LIKE ? OR summary LIKE ?
+        ORDER BY date DESC
+    `;
+    const params = [`%${searchTerm}%`, `%${searchTerm}%`];
 
-// Rota para adicionar um novo exame
-app.post('/api/exams', async (req, res) => {
-    const newExam = req.body;
-    // Adicionar um ID simples (em um app real, use algo mais robusto)
-    newExam.id = Date.now();
-    exams.push(newExam);
-    await saveExams();
-    res.status(201).json(newExam);
-});
-
-// Carrega os exames ao iniciar o servidor e inicia o servidor
-const port = process.env.PORT || 3000;
-loadExams().then(() => {
-    app.listen(port, () => {
-        console.log(`Servidor rodando na porta ${port}`);
+    db.all(sql, params, (err, rows) => {
+        if (err) {
+            return res.status(500).json({ error: err.message });
+        }
+        res.json(rows);
     });
+});
+
+// Adicionar novo exame
+app.post('/api/exams', (req, res) => {
+    const { date, type, summary, pdf_path } = req.body;
+    const sql = `INSERT INTO exams (date, type, summary, pdf_path) VALUES (?, ?, ?, ?)`;
+    const params = [date, type, summary, pdf_path];
+
+    db.run(sql, params, function(err) {
+        if (err) {
+            return res.status(400).json({ error: err.message });
+        }
+        res.status(201).json({ id: this.lastID, ...req.body });
+    });
+});
+
+// Deletar um exame
+app.delete('/api/exams/:id', (req, res) => {
+    const { id } = req.params;
+
+    db.get("SELECT pdf_path FROM exams WHERE id = ?", [id], (err, row) => {
+        if (err) {
+            return res.status(500).json({ error: err.message });
+        }
+        if (row && row.pdf_path) {
+            // O caminho do arquivo é relativo à pasta de 'uploads'
+            const filePath = path.join(uploadDir, path.basename(row.pdf_path));
+            fs.unlink(filePath, (unlinkErr) => {
+                if (unlinkErr) console.error("Erro ao deletar o arquivo PDF:", unlinkErr);
+            });
+        }
+
+        db.run('DELETE FROM exams WHERE id = ?', id, function(err) {
+            if (err) {
+                return res.status(400).json({ error: err.message });
+            }
+            if (this.changes === 0) {
+                return res.status(404).json({ message: "Exame não encontrado." });
+            }
+            res.status(200).json({ message: 'Exame deletado com sucesso.' });
+        });
+    });
+});
+
+
+// --- Inicialização do Servidor ---
+const port = process.env.PORT || 3000;
+app.listen(port, () => {
+    console.log(`Servidor rodando na porta ${port}`);
 });
 
 module.exports = app;
