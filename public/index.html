@@ -11,10 +11,11 @@
         <h1>📅 Linha do Tempo de Exames</h1>
         <p>Gata: Maria Eduarda (Scottish Fold)</p>
         
-        <!-- Botão para adicionar novo exame -->
-        <button id="addExamBtn">➕ Adicionar Exame</button>
+        <div class="controls">
+            <input type="text" id="searchInput" placeholder="Buscar por tipo ou resumo...">
+            <button id="addExamBtn">➕ Adicionar Exame</button>
+        </div>
         
-        <!-- Linha do tempo -->
         <div class="timeline" id="timeline"></div>
     </div>
 
@@ -33,7 +34,7 @@
                 <label for="examSummary">Resumo:</label>
                 <textarea id="examSummary" placeholder="Principais achados..." required></textarea>
                 
-                <label for="examPdf">PDF (opcional):</label>
+                <label for="examPdf">PDF do Exame:</label>
                 <input type="file" id="examPdf" accept=".pdf">
                 
                 <button type="submit">Salvar</button>

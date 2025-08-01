@@ -1,68 +1,88 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // Dados dos exames (serão carregados da API)
-    let exams = [];
-
-    // Elementos da página
     const timeline = document.getElementById("timeline");
     const addExamBtn = document.getElementById("addExamBtn");
     const modal = document.getElementById("modal");
     const closeBtn = document.querySelector(".close");
     const examForm = document.getElementById("examForm");
+    const examPdfInput = document.getElementById("examPdf");
+    const searchInput = document.getElementById("searchInput");
 
-    // Carrega os exames da API
-    async function loadExams() {
+    let allExams = []; // Cache para todos os exames
+
+    async function loadExams(searchTerm = '') {
         try {
-            const response = await fetch("/api/exams");
-            if (!response.ok) {
-                throw new Error('A resposta da rede não foi ok');
-            }
-            exams = await response.json();
-            renderTimeline();
+            const url = searchTerm ? `/api/exams?search=${encodeURIComponent(searchTerm)}` : '/api/exams';
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('A resposta da rede não foi ok');
+
+            allExams = await response.json();
+            renderTimeline(allExams);
         } catch (error) {
             console.error('Erro ao carregar exames:', error);
             timeline.innerHTML = '<p>Erro ao carregar os exames. Tente novamente mais tarde.</p>';
         }
     }
 
-    // Renderiza a linha do tempo
-    function renderTimeline() {
+    function renderTimeline(exams) {
         timeline.innerHTML = "";
         if (exams.length === 0) {
             timeline.innerHTML = "<p>Nenhum exame encontrado.</p>";
             return;
         }
-        // Ordena por data, da mais recente para a mais antiga
-        exams.sort((a, b) => new Date(b.date) - new Date(a.date));
 
         exams.forEach(exam => {
             const examElement = document.createElement("div");
             examElement.className = "timeline-item";
 
             examElement.innerHTML = `
+                <button class="delete-btn" data-id="${exam.id}">&times;</button>
                 <h3>${exam.type}</h3>
                 <p class="date">📅 ${formatDate(exam.date)}</p>
                 <p>${exam.summary}</p>
-                ${exam.pdf ? `<a href="${exam.pdf}" class="pdf-link" target="_blank">🔗 Ver PDF</a>` : ""}
+                ${exam.pdf_path ? `<a href="${exam.pdf_path}" class="pdf-link" target="_blank">🔗 Ver PDF</a>` : ""}
             `;
 
             timeline.appendChild(examElement);
         });
+
+        // Adicionar event listeners para os novos botões de deletar
+        document.querySelectorAll('.delete-btn').forEach(button => {
+            button.addEventListener('click', handleDeleteExam);
+        });
     }
 
-    // Formata a data para DD/MM/AAAA
+    async function handleDeleteExam(event) {
+        const examId = event.target.dataset.id;
+        if (!confirm('Tem certeza que deseja deletar este exame?')) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/exams/${examId}`, {
+                method: 'DELETE'
+            });
+
+            if (response.ok) {
+                loadExams(searchInput.value); // Recarrega a lista
+            } else {
+                alert('Falha ao deletar o exame.');
+            }
+        } catch (error) {
+            console.error('Erro ao deletar exame:', error);
+            alert('Ocorreu um erro ao tentar deletar o exame.');
+        }
+    }
+
     function formatDate(dateString) {
-        // Adiciona um dia à data para corrigir problemas de fuso horário que podem fazer a data "voltar" um dia
         const date = new Date(dateString);
         date.setUTCDate(date.getUTCDate() + 1);
         return date.toLocaleDateString("pt-BR", { timeZone: 'UTC' });
     }
 
-    // Abre o modal para adicionar exame
     addExamBtn.addEventListener("click", () => {
         modal.style.display = "flex";
     });
 
-    // Fecha o modal
     closeBtn.addEventListener("click", () => {
         modal.style.display = "none";
     });
@@ -73,38 +93,57 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Submissão do formulário
     examForm.addEventListener("submit", async (e) => {
         e.preventDefault();
 
-        const newExam = {
+        let pdfPath = null;
+        const pdfFile = examPdfInput.files[0];
+
+        if (pdfFile) {
+            const formData = new FormData();
+            formData.append('examPdf', pdfFile);
+
+            try {
+                const uploadResponse = await fetch('/api/upload', { method: 'POST', body: formData });
+                if (!uploadResponse.ok) throw new Error('Falha no upload do PDF.');
+                const result = await uploadResponse.json();
+                pdfPath = result.filePath;
+            } catch (error) {
+                console.error('Erro no upload:', error);
+                alert('Ocorreu um erro ao enviar o PDF.');
+                return;
+            }
+        }
+
+        const examData = {
             date: document.getElementById("examDate").value,
             type: document.getElementById("examType").value,
             summary: document.getElementById("examSummary").value,
-            pdf: "" // Lidar com upload de arquivos é mais complexo e fica para depois
+            pdf_path: pdfPath
         };
 
         try {
             const response = await fetch('/api/exams', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(newExam)
+                body: JSON.stringify(examData)
             });
 
             if (response.ok) {
-                await loadExams(); // Recarrega a linha do tempo com os dados atualizados
+                await loadExams();
                 modal.style.display = "none";
                 examForm.reset();
             } else {
-                console.error('Falha ao salvar o exame.');
-                alert('Não foi possível salvar o exame. Tente novamente.');
+                alert('Não foi possível salvar o exame.');
             }
         } catch (error) {
-            console.error('Erro ao enviar o formulário:', error);
             alert('Ocorreu um erro ao enviar o formulário.');
         }
     });
 
-    // Inicializa a página
+    searchInput.addEventListener('input', (e) => {
+        loadExams(e.target.value);
+    });
+
     loadExams();
 });
