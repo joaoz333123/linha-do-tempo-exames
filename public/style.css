@@ -24,36 +24,85 @@ h1 {
     position: relative;
 }
 
-.timeline-item {
-    padding: 15px;
-    margin: 10px 0;
-    background: #fff;
-    border-left: 4px solid #4a6fa5;
-    position: relative;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+/* Styling for new date grouping */
+.year-title {
+    color: #3a5a80;
+    border-bottom: 2px solid #4a6fa5;
+    padding-bottom: 10px;
+    margin-top: 40px;
 }
 
-.timeline-item h3 {
+.month-title {
+    color: #4a6fa5;
+    margin-top: 20px;
+    margin-bottom: 20px;
+    padding-left: 10px;
+    border-left: 3px solid #a8c0d8;
+}
+
+/* New exam card styling */
+.exam-card {
+    background-color: #ffffff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 15px;
+    position: relative;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    transition: box-shadow 0.3s ease;
+}
+
+.exam-card:hover {
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.exam-card .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #f0f0f0;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+}
+
+.exam-card .card-header h4 {
     margin: 0;
     color: #4a6fa5;
+    font-size: 1.1em;
 }
 
-.timeline-item p {
-    margin: 5px 0;
-}
-
-.timeline-item .date {
-    font-weight: bold;
+.exam-card .exam-date {
+    font-size: 0.9em;
     color: #666;
+    font-weight: bold;
 }
 
-.timeline-item .pdf-link {
-    color: #e74c3c;
+.exam-card .card-body p {
+    margin: 0;
+}
+
+.exam-card .card-footer {
+    margin-top: 15px;
+    padding-top: 10px;
+    border-top: 1px solid #f0f0f0;
+    text-align: right;
+}
+
+.exam-card .pdf-link {
+    color: #c0392b;
     text-decoration: none;
+    font-weight: bold;
+    transition: color 0.3s ease;
 }
 
-.timeline-item .pdf-link:hover {
+.exam-card .pdf-link:hover {
+    color: #e74c3c;
     text-decoration: underline;
+}
+
+.exam-card .card-footer span {
+    font-size: 0.9em;
+    color: #999;
 }
 
 button {
@@ -146,6 +195,7 @@ form button {
     transition: opacity 0.2s;
 }
 
-.timeline-item:hover .delete-btn {
+/* Update delete button for the new card */
+.exam-card:hover .delete-btn {
     opacity: 1;
 }

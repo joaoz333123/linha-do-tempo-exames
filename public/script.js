@@ -30,20 +30,71 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        exams.forEach(exam => {
-            const examElement = document.createElement("div");
-            examElement.className = "timeline-item";
+        // 1. Agrupar exames por ano e mês
+        const groupedExams = exams.reduce((acc, exam) => {
+            const date = new Date(exam.date);
+            // Ajuste de fuso horário para garantir que a data não mude
+            date.setUTCDate(date.getUTCDate() + 1);
 
-            examElement.innerHTML = `
-                <button class="delete-btn" data-id="${exam.id}">&times;</button>
-                <h3>${exam.type}</h3>
-                <p class="date">📅 ${formatDate(exam.date)}</p>
-                <p>${exam.summary}</p>
-                ${exam.pdf_path ? `<a href="${exam.pdf_path}" class="pdf-link" target="_blank">🔗 Ver PDF</a>` : ""}
-            `;
+            const year = date.getUTCFullYear();
+            const month = date.toLocaleString("pt-BR", { month: 'long', timeZone: 'UTC' });
+            // Capitaliza o nome do mês
+            const capitalizedMonth = month.charAt(0).toUpperCase() + month.slice(1);
 
-            timeline.appendChild(examElement);
-        });
+            if (!acc[year]) {
+                acc[year] = {};
+            }
+            if (!acc[year][capitalizedMonth]) {
+                acc[year][capitalizedMonth] = [];
+            }
+            acc[year][capitalizedMonth].push(exam);
+            return acc;
+        }, {});
+
+        // Ordenar os anos em ordem decrescente
+        const sortedYears = Object.keys(groupedExams).sort((a, b) => b - a);
+
+        // Mapear o nome do mês para um número para ordenação correta
+        const monthOrder = { "Janeiro": 1, "Fevereiro": 2, "Março": 3, "Abril": 4, "Maio": 5, "Junho": 6, "Julho": 7, "Agosto": 8, "Setembro": 9, "Outubro": 10, "Novembro": 11, "Dezembro": 12 };
+
+        // 2. Renderizar a timeline agrupada
+        for (const year of sortedYears) {
+            const yearElement = document.createElement('div');
+            yearElement.className = 'year-group';
+            yearElement.innerHTML = `<h2 class="year-title">${year}</h2>`;
+
+            const months = groupedExams[year];
+            const sortedMonths = Object.keys(months).sort((a, b) => monthOrder[b] - monthOrder[a]);
+
+            for (const month of sortedMonths) {
+                const monthElement = document.createElement('div');
+                monthElement.className = 'month-group';
+                monthElement.innerHTML = `<h3 class="month-title">${month}</h3>`;
+
+                const monthExams = months[month];
+                monthExams.forEach(exam => {
+                    const examCard = document.createElement("div");
+                    examCard.className = "exam-card"; // Nova classe para o card
+
+                    examCard.innerHTML = `
+                        <button class="delete-btn" data-id="${exam.id}">&times;</button>
+                        <div class="card-header">
+                            <h4>${exam.type}</h4>
+                            <span class="exam-date">${formatDate(exam.date)}</span>
+                        </div>
+                        <div class="card-body">
+                            <p>${exam.summary}</p>
+                        </div>
+                        <div class="card-footer">
+                            ${exam.pdf_path ? `<a href="${exam.pdf_path}" class="pdf-link" target="_blank">📄 Ver Anexo</a>` : "<span>Sem anexo</span>"}
+                        </div>
+                    `;
+                    monthElement.appendChild(examCard);
+                });
+                yearElement.appendChild(monthElement);
+            }
+            timeline.appendChild(yearElement);
+        }
 
         // Adicionar event listeners para os novos botões de deletar
         document.querySelectorAll('.delete-btn').forEach(button => {
