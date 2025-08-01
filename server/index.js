@@ -26,7 +26,37 @@ const storage = multer.diskStorage({
         cb(null, Date.now() + '-' + file.originalname);
     }
 });
-const upload = multer({ storage: storage });
+const upload = multer({
+    storage: storage,
+    fileFilter: (req, file, cb) => {
+        // Aceitar apenas arquivos PDF
+        if (file.mimetype === 'application/pdf') {
+            cb(null, true);
+        } else {
+            cb(new Error('Tipo de arquivo inválido. Apenas PDFs são permitidos.'), false);
+        }
+    },
+    limits: {
+        fileSize: 10 * 1024 * 1024 // Limite de 10MB
+    }
+});
+
+// Middleware para tratamento de erros do Multer
+const handleUpload = (req, res, next) => {
+    const uploadSingle = upload.single('examPdf');
+
+    uploadSingle(req, res, function (err) {
+        if (err instanceof multer.MulterError) {
+            // Erro do Multer (ex: arquivo muito grande)
+            return res.status(400).json({ error: `Erro no upload: ${err.message}` });
+        } else if (err) {
+            // Erro customizado (ex: tipo de arquivo)
+            return res.status(400).json({ error: err.message });
+        }
+        // Se tudo correu bem
+        next();
+    });
+};
 
 // --- Servir Arquivos Estáticos ---
 app.use(express.static(path.join(__dirname, '..', 'public')));
@@ -35,11 +65,12 @@ app.use('/uploads', express.static(uploadDir));
 
 // --- Rotas da API ---
 
-// Upload de PDF
-app.post('/api/upload', upload.single('examPdf'), (req, res) => {
+// Upload de PDF com tratamento de erro
+app.post('/api/upload', handleUpload, (req, res) => {
     if (!req.file) {
         return res.status(400).json({ error: 'Nenhum arquivo enviado.' });
     }
+    // Retorna o caminho do arquivo para ser salvo no banco de dados
     res.status(201).json({ filePath: `/uploads/${req.file.filename}` });
 });
 

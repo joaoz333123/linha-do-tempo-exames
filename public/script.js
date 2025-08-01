@@ -6,8 +6,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const examForm = document.getElementById("examForm");
     const examPdfInput = document.getElementById("examPdf");
     const searchInput = document.getElementById("searchInput");
+    const notificationArea = document.getElementById("notification-area");
 
     let allExams = []; // Cache para todos os exames
+
+    function showNotification(message, isError = true) {
+        notificationArea.textContent = message;
+        notificationArea.className = isError ? 'error' : 'success';
+
+        // Ocultar após 4 segundos
+        setTimeout(() => {
+            notificationArea.className = '';
+        }, 4000);
+    }
 
     async function loadExams(searchTerm = '') {
         try {
@@ -32,12 +43,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // 1. Agrupar exames por ano e mês
         const groupedExams = exams.reduce((acc, exam) => {
-            const date = new Date(exam.date);
-            // Ajuste de fuso horário para garantir que a data não mude
-            date.setUTCDate(date.getUTCDate() + 1);
+            // Trata a data como local para evitar problemas de fuso horário com datas 'YYYY-MM-DD'
+            const localDate = new Date(exam.date.replace(/-/g, '/'));
 
-            const year = date.getUTCFullYear();
-            const month = date.toLocaleString("pt-BR", { month: 'long', timeZone: 'UTC' });
+            const year = localDate.getFullYear();
+            const month = localDate.toLocaleString("pt-BR", { month: 'long' });
             // Capitaliza o nome do mês
             const capitalizedMonth = month.charAt(0).toUpperCase() + month.slice(1);
 
@@ -74,21 +84,54 @@ document.addEventListener('DOMContentLoaded', () => {
                 const monthExams = months[month];
                 monthExams.forEach(exam => {
                     const examCard = document.createElement("div");
-                    examCard.className = "exam-card"; // Nova classe para o card
+                    examCard.className = "exam-card";
 
-                    examCard.innerHTML = `
-                        <button class="delete-btn" data-id="${exam.id}">&times;</button>
-                        <div class="card-header">
-                            <h4>${exam.type}</h4>
-                            <span class="exam-date">${formatDate(exam.date)}</span>
-                        </div>
-                        <div class="card-body">
-                            <p>${exam.summary}</p>
-                        </div>
-                        <div class="card-footer">
-                            ${exam.pdf_path ? `<a href="${exam.pdf_path}" class="pdf-link" target="_blank">📄 Ver Anexo</a>` : "<span>Sem anexo</span>"}
-                        </div>
-                    `;
+                    // --- Construção segura do card para evitar XSS ---
+
+                    // Botão de deletar
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.className = 'delete-btn';
+                    deleteBtn.dataset.id = exam.id;
+                    deleteBtn.innerHTML = '&times;'; // Seguro, pois é um caractere HTML e não vem do usuário
+                    examCard.appendChild(deleteBtn);
+
+                    // Cabeçalho do card
+                    const cardHeader = document.createElement('div');
+                    cardHeader.className = 'card-header';
+                    const h4 = document.createElement('h4');
+                    h4.textContent = exam.type; // Usa textContent para evitar XSS
+                    const examDate = document.createElement('span');
+                    examDate.className = 'exam-date';
+                    examDate.textContent = formatDate(exam.date);
+                    cardHeader.appendChild(h4);
+                    cardHeader.appendChild(examDate);
+                    examCard.appendChild(cardHeader);
+
+                    // Corpo do card
+                    const cardBody = document.createElement('div');
+                    cardBody.className = 'card-body';
+                    const p = document.createElement('p');
+                    p.textContent = exam.summary; // Usa textContent para evitar XSS
+                    cardBody.appendChild(p);
+                    examCard.appendChild(cardBody);
+
+                    // Rodapé do card
+                    const cardFooter = document.createElement('div');
+                    cardFooter.className = 'card-footer';
+                    if (exam.pdf_path) {
+                        const pdfLink = document.createElement('a');
+                        pdfLink.className = 'pdf-link';
+                        pdfLink.href = exam.pdf_path;
+                        pdfLink.target = '_blank';
+                        pdfLink.textContent = '📄 Ver Anexo';
+                        cardFooter.appendChild(pdfLink);
+                    } else {
+                        const noAttachment = document.createElement('span');
+                        noAttachment.textContent = 'Sem anexo';
+                        cardFooter.appendChild(noAttachment);
+                    }
+                    examCard.appendChild(cardFooter);
+
                     monthElement.appendChild(examCard);
                 });
                 yearElement.appendChild(monthElement);
@@ -114,20 +157,22 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (response.ok) {
+                showNotification('Exame deletado com sucesso!', false);
                 loadExams(searchInput.value); // Recarrega a lista
             } else {
-                alert('Falha ao deletar o exame.');
+                const { error } = await response.json();
+                showNotification(error || 'Falha ao deletar o exame.');
             }
         } catch (error) {
             console.error('Erro ao deletar exame:', error);
-            alert('Ocorreu um erro ao tentar deletar o exame.');
+            showNotification('Ocorreu um erro ao tentar deletar o exame.');
         }
     }
 
     function formatDate(dateString) {
-        const date = new Date(dateString);
-        date.setUTCDate(date.getUTCDate() + 1);
-        return date.toLocaleDateString("pt-BR", { timeZone: 'UTC' });
+        // Trata a data como local para evitar problemas de fuso horário
+        const localDate = new Date(dateString.replace(/-/g, '/'));
+        return localDate.toLocaleDateString("pt-BR");
     }
 
     addExamBtn.addEventListener("click", () => {
@@ -156,12 +201,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
             try {
                 const uploadResponse = await fetch('/api/upload', { method: 'POST', body: formData });
-                if (!uploadResponse.ok) throw new Error('Falha no upload do PDF.');
                 const result = await uploadResponse.json();
+                if (!uploadResponse.ok) {
+                    // Usa a mensagem de erro do servidor, se disponível
+                    throw new Error(result.error || 'Falha no upload do PDF.');
+                }
                 pdfPath = result.filePath;
             } catch (error) {
                 console.error('Erro no upload:', error);
-                alert('Ocorreu um erro ao enviar o PDF.');
+                showNotification(error.message);
                 return;
             }
         }
@@ -181,20 +229,37 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (response.ok) {
+                showNotification('Exame salvo com sucesso!', false);
                 await loadExams();
                 modal.style.display = "none";
                 examForm.reset();
             } else {
-                alert('Não foi possível salvar o exame.');
+                const { error } = await response.json();
+                showNotification(error || 'Não foi possível salvar o exame.');
             }
         } catch (error) {
-            alert('Ocorreu um erro ao enviar o formulário.');
+            console.error('Erro ao salvar exame:', error);
+            showNotification('Ocorreu um erro ao enviar o formulário.');
         }
     });
 
+    // --- Otimização da Busca com Debounce ---
+    function debounce(func, delay) {
+        let timeoutId;
+        return function(...args) {
+            clearTimeout(timeoutId);
+            timeoutId = setTimeout(() => {
+                func.apply(this, args);
+            }, delay);
+        };
+    }
+
+    const debouncedLoadExams = debounce(loadExams, 300);
+
     searchInput.addEventListener('input', (e) => {
-        loadExams(e.target.value);
+        debouncedLoadExams(e.target.value);
     });
 
+    // Carga inicial
     loadExams();
 });
