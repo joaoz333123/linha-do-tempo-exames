@@ -1,1 +1,4 @@
 node_modules
+
+# Ignore the SQLite database file
+data/database.db
